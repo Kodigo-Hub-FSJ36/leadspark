@@ -88,3 +88,5 @@ npm run build
 ```
 
 `npm run check` ejecuta los tres en secuencia; es el mismo comando que corre el pipeline de CI.
+
+Si se modifica `prisma/schema.prisma`, crear su migración en el mismo cambio (`npm run db:migrate`): el CI falla si el esquema y las migraciones no coinciden. Las migraciones deben ser compatibles hacia atrás (ver `docs/despliegue.md`).

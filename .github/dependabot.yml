@@ -1,0 +1,25 @@
+# Actualizaciones automáticas de dependencias. Cada PR pasa por el CI antes de fusionarse.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/El_Salvador
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Parches y versiones menores juntos en un solo PR; las mayores van por separado.
+      dependencias:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/El_Salvador
+    commit-message:
+      prefix: "ci"

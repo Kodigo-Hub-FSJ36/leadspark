@@ -1,0 +1,124 @@
+# Integración continua: se ejecuta en cada push a main y en cada pull request.
+# Sin credenciales: el build no se conecta a la base de datos ni a Supabase.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  quality:
+    name: Lint, tipos y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # `postinstall` ejecuta `prisma generate`.
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+  migrations:
+    name: Migraciones de Prisma
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Postgres desechable: comprueba que las migraciones se aplican desde cero
+    # y que schema.prisma no tiene cambios sin su migración.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: leadspark_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/leadspark_ci
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Aplicar migraciones
+        run: npx prisma migrate deploy
+
+      - name: Detectar cambios del esquema sin migración
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+  deploy-migrations:
+    name: Migraciones en producción
+    # Solo en main, y solo si el código y las migraciones pasaron las pruebas.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, migrations]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # El entorno «production» guarda el secreto DIRECT_URL y puede exigir aprobación.
+    environment: production
+    concurrency:
+      group: prisma-migrate-production
+      cancel-in-progress: false
+    env:
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - name: Comprobar el secreto
+        id: secret
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::warning::Falta el secreto DIRECT_URL en el entorno production: no se aplican migraciones."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.secret.outputs.configured == 'true'
+        uses: actions/checkout@v5
+
+      - if: steps.secret.outputs.configured == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - if: steps.secret.outputs.configured == 'true'
+        run: npm ci
+
+      # Idempotente: si no hay migraciones pendientes, no hace nada.
+      - if: steps.secret.outputs.configured == 'true'
+        name: prisma migrate deploy
+        run: npx prisma migrate deploy
