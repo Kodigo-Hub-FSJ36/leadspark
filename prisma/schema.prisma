@@ -49,14 +49,14 @@ enum LeadChannel {
 /// Prospecto captado. Contiene datos personales: ver «Seguridad y datos
 /// personales» en CLAUDE.md.
 model Lead {
-  id       String          @id @default(uuid()) @db.Uuid
-  name     String
-  company  String?
+  id      String          @id @default(uuid()) @db.Uuid
+  name    String
+  company String?
   /// Normalizado en minúsculas. Único para detectar duplicados (F5).
-  email    String          @unique
-  phone    String
-  service  ServiceInterest
-  message  String?
+  email   String          @unique
+  phone   String
+  service ServiceInterest
+  message String?
 
   status  LeadStatus  @default(NEW)
   channel LeadChannel @default(WEB_FORM)
@@ -71,17 +71,51 @@ model Lead {
   privacyPolicyVersion String   @map("privacy_policy_version")
 
   /// Número de veces que la misma persona envió el formulario.
-  submissionCount Int      @default(1) @map("submission_count")
-  lastSubmittedAt DateTime @default(now()) @map("last_submitted_at")
+  submissionCount  Int       @default(1) @map("submission_count")
+  lastSubmittedAt  DateTime  @default(now()) @map("last_submitted_at")
   /// Primer cambio a CONTACTED; base del indicador de tiempo de respuesta (F9).
   firstContactedAt DateTime? @map("first_contacted_at")
+
+  /// Ejecutivo responsable (F8). Si se elimina el miembro, el lead queda sin asignar.
+  assignedToId String?     @map("assigned_to_id") @db.Uuid
+  assignedTo   TeamMember? @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes        LeadNote[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([status])
   @@index([createdAt])
+  @@index([assignedToId])
   @@map("leads")
+}
+
+/// Miembro del equipo comercial. Su `id` es el del usuario de Supabase Auth
+/// (`auth.users.id`); se crea la primera vez que el usuario entra al panel.
+model TeamMember {
+  id        String   @id @db.Uuid
+  email     String   @unique
+  fullName  String   @map("full_name")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  assignedLeads Lead[]     @relation("AssignedLeads")
+  notes         LeadNote[]
+
+  @@map("team_members")
+}
+
+/// Nota de seguimiento de un lead (F8). Se borra junto con su lead (F11).
+model LeadNote {
+  id        String      @id @default(uuid()) @db.Uuid
+  leadId    String      @map("lead_id") @db.Uuid
+  lead      Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  authorId  String?     @map("author_id") @db.Uuid
+  author    TeamMember? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([leadId, createdAt])
+  @@map("lead_notes")
 }
 
 /// Intento de envío del formulario público, para limitar envíos por origen (F3).
