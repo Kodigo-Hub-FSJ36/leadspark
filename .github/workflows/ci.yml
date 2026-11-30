@@ -11,9 +11,12 @@ on:
 permissions:
   contents: read
 
+# En un PR, un push nuevo cancela la ejecución anterior (ya no importa).
+# En main nunca se cancela: podría cortar `prisma migrate deploy` a la mitad.
+# Las ejecuciones de main se encolan y corren de una en una.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"

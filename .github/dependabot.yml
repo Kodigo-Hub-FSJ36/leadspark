@@ -14,6 +14,15 @@ updates:
       # Parches y versiones menores juntos en un solo PR; las mayores van por separado.
       dependencias:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint (que usa eslint-config-next) solo admite TypeScript < 6.1.
+      # Revisar su peerDependencies antes de quitar esta regla.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      # Los tipos de Node deben coincidir con el runtime (Node 24, ver .nvmrc).
+      # Al cambiar de versión de Node, actualizar esta regla y .nvmrc a la vez.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
 
   - package-ecosystem: github-actions
     directory: /
