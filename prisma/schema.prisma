@@ -83,3 +83,16 @@ model Lead {
   @@index([createdAt])
   @@map("leads")
 }
+
+/// Intento de envío del formulario público, para limitar envíos por origen (F3).
+/// Solo guarda un hash HMAC de la IP, nunca la IP en claro. Los registros
+/// antiguos se purgan al registrar nuevos intentos.
+model SubmissionAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  ipHash    String   @map("ip_hash")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+  @@map("submission_attempts")
+}
