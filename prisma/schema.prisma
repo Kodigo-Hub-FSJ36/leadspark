@@ -1,0 +1,85 @@
+// LeadSpark — esquema de datos
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// PostgreSQL (Supabase). En Prisma 7 las URLs de conexión no se declaran aquí:
+// - CLI (migrate, studio): `prisma.config.ts` → DIRECT_URL (Session Pooler, puerto 5432).
+// - Runtime (app): `src/lib/prisma.ts` → DATABASE_URL (Transaction Pooler, puerto 6543).
+datasource db {
+  provider = "postgresql"
+}
+
+/// Etapa del lead en el embudo comercial.
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  WON
+  LOST
+
+  @@map("lead_status")
+}
+
+/// Servicio de LeadSpark por el que pregunta el prospecto.
+enum ServiceInterest {
+  SOCIAL_MEDIA
+  PAID_ADS
+  WEBSITE
+  OTHER
+
+  @@map("service_interest")
+}
+
+/// Canal por el que llegó el lead. El MVP captura WEB_FORM; el resto queda
+/// preparado para importaciones futuras (Meta Ads, WhatsApp, eventos).
+enum LeadChannel {
+  WEB_FORM
+  FACEBOOK_ADS
+  WHATSAPP
+  EVENT
+  OTHER
+
+  @@map("lead_channel")
+}
+
+/// Prospecto captado. Contiene datos personales: ver «Seguridad y datos
+/// personales» en CLAUDE.md.
+model Lead {
+  id       String          @id @default(uuid()) @db.Uuid
+  name     String
+  company  String?
+  /// Normalizado en minúsculas. Único para detectar duplicados (F5).
+  email    String          @unique
+  phone    String
+  service  ServiceInterest
+  message  String?
+
+  status  LeadStatus  @default(NEW)
+  channel LeadChannel @default(WEB_FORM)
+
+  utmSource   String? @map("utm_source")
+  utmMedium   String? @map("utm_medium")
+  utmCampaign String? @map("utm_campaign")
+
+  /// Momento en que el prospecto aceptó el aviso de privacidad (F2).
+  consentAt            DateTime @map("consent_at")
+  /// Versión del aviso de privacidad aceptado.
+  privacyPolicyVersion String   @map("privacy_policy_version")
+
+  /// Número de veces que la misma persona envió el formulario.
+  submissionCount Int      @default(1) @map("submission_count")
+  lastSubmittedAt DateTime @default(now()) @map("last_submitted_at")
+  /// Primer cambio a CONTACTED; base del indicador de tiempo de respuesta (F9).
+  firstContactedAt DateTime? @map("first_contacted_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("leads")
+}
