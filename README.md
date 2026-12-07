@@ -5,6 +5,7 @@
 
 Sistema de captación y administración de leads para LeadSpark, agencia de marketing digital en El Salvador.
 
+- **Propuesta técnica**: [docs/propuesta-tecnica.md](docs/propuesta-tecnica.md)
 - Contexto y problemas: [docs/caso-de-estudio.md](docs/caso-de-estudio.md)
 - Alcance del MVP: [docs/alcance-mvp.md](docs/alcance-mvp.md)
 - Despliegue y CI/CD: [docs/despliegue.md](docs/despliegue.md)
